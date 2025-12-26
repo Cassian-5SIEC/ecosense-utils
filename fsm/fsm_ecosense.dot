@@ -1,0 +1,91 @@
+digraph fsm_ecosense {
+	compound=true;
+	concentrate=false;
+    node [shape=circle, fillcolor=green, label="", style=filled, height=.2]POWER_UP;
+	POWER_UP[xlabel="PowerUp"];
+	nodesep=1.0;
+	rankdir=LR;
+	center=true;
+	subgraph cluster_init {
+        label="Initialization";
+        style=rounded;
+        node [shape=rectangle, style=rounded];
+	    color=black;
+
+        BringUp[label="Bring Up"];		
+	    CheckBU[label="Check \nBring Up"];
+		RetryBU[label="Retry \nBring Up"];
+		FailBU[label="Request Reset", style="rounded"];
+		
+		BringUp->CheckBU; 
+		CheckBU->RetryBU [label="softFail"];
+		CheckBU->FailBU [label="hardFail"];
+		RetryBU->CheckBU;
+		RetryBU->FailBU [label="maxRetries"];
+		RetryBU->FailBU [label="timeout"];
+    }
+
+	subgraph cluster_parallel{
+		label="Parallel States";
+		style=rounded;
+
+		subgraph cluster_operation{
+			label="Operation";
+			style="rounded,dashed";
+			node[shape=circle, fillcolor=black, label="", style=filled, height=.2]START_OPERATION;
+			node [shape=rectangle, style=rounded];
+			color=black;
+
+			StandBy[label="Standby"];
+			Mapping[label="Mapping"];
+			Teleop[label="Teleop"];
+			Intervention[label="User \nIntervention"];
+			subgraph cluster_autonomous{
+				label="Autonomous Mission";
+				style=rounded;
+				node[shape=circle, fillcolor=black, label="", style=filled, height=.2]START_AUTONOMOUS;
+				node [shape=rectangle, style=rounded];
+				color=black;
+
+				PrepareMission[label="Prepare \nMission"];
+
+				Patrol[label="Patrol"];
+				Arm[label="Arm \nOperation"];
+				START_AUTONOMOUS->PrepareMission;
+			}
+			START_OPERATION->StandBy;
+			StandBy->Mapping;
+			Mapping->StandBy;
+			StandBy->Teleop;
+			Teleop->StandBy;
+			StandBy->START_AUTONOMOUS [lhead=cluster_autonomous];
+			START_AUTONOMOUS->StandBy [ltail=cluster_autonomous];
+			PrepareMission->Patrol;
+			Patrol->Arm;
+			Arm->Patrol;
+
+			PrepareMission->Intervention [label="unableToLocalize"];
+			Patrol->Intervention [label="unableToReachGoal"];
+			Arm->Intervention [label="armError"];
+			Intervention->StandBy;
+		}
+
+		subgraph cluster_monitor{
+			label="Monitoring";
+			style="rounded,dashed";
+
+			node [shape=rectangle, style="rounded, dashed"];
+			color=black;
+
+			Monitor[label="Monitor \nConsumption"];
+			HealthCheck[label="Health \nCheck"];
+			CommUser[label="Communicate \nwith User"];
+			Monitor->HealthCheck[style=invis];
+			HealthCheck->CommUser[style=invis];
+		}
+	}
+
+
+	POWER_UP->BringUp;
+	CheckBU->START_OPERATION [label="bringUpOK",lhead="cluster_parallel"];
+}

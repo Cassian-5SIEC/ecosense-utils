@@ -1,0 +1,121 @@
+digraph ops_ecosense {
+    compound=true;
+    node[shape=circle, fillcolor=black, label="", style=filled, height=.2]OPERATION;
+    node [shape=rectangle, style=rounded];
+    color=black;
+    ranksep=0.5;
+    StandBy[label="Standby"];
+    
+    OPERATION->StandBy;
+    rankdir=LR;
+    subgraph cluster_mapping{
+        label="Mapping";
+        style=rounded;
+        node [shape=rectangle, style=rounded];
+        color=black;
+
+        ActivateMapping[label="Activate \nSLAM"];
+        DoMapping[label="Mapping"];
+        DoneMapping[label="Finish \nMapping"];
+    }
+    StandBy->ActivateMapping [label="startMapping"];
+    ActivateMapping->DoMapping;
+    DoMapping->DoneMapping [label="mappingComplete"];
+    DoneMapping->StandBy;
+
+    subgraph cluster_teleop{
+        label="Teleoperation";
+        style=rounded;
+        node [shape=rectangle, style=rounded];
+        color=black;
+
+        Teleop[label="Teleop"];
+        DoneTeleop[label="Finish Teleop"];
+    }
+    StandBy->Teleop [label="startTeleop"];
+    Teleop->DoneTeleop [label="teleopComplete"];
+    DoneTeleop->StandBy;
+
+    subgraph cluster_prepare{
+        label="Preparation";
+        style=rounded;
+        node [shape=rectangle, style=rounded];
+        color=black;
+
+        ChooseMap[label="Choose Map"];
+        ActivateNav[label="Activate \nNavigation"];
+        Localize[label="Localizing"];
+        RequestLocation[label="Request Initial \nLocation"];
+        ProposePath[label="Propose \nPath"];
+    }
+    StandBy->ChooseMap [label="startMission"];
+    ChooseMap->ActivateNav;
+    ActivateNav->Localize;
+    Localize->RequestLocation[label="cannotLocate"];
+    RequestLocation->Localize[label="locationProvided"];
+    Localize->ProposePath;
+
+    subgraph cluster_intervention{
+        label="Intervention";
+        style=rounded;
+        node [shape=rectangle, style=rounded];
+        color=black;
+
+        RequestIntervention[label="Request \nIntervention"];
+        WaitIntervention[label="Wait for \nIntervention"];
+    }
+    RequestIntervention->WaitIntervention;
+    WaitIntervention->StandBy [label="interventionComplete"];
+    ChooseMap->RequestIntervention [label="noMapFound"];
+    Localize->RequestIntervention [label="maxRetries"]
+
+    subgraph cluster_patrol{
+        label="Patrol";
+        style=rounded;
+        node[shape=circle, fillcolor=black, label="", style=filled, height=.2]START_NAV;
+        node [shape=rectangle, style=rounded];
+        color=black;
+
+        SetWayPoint[label="Set WP \nas Goal"];
+        Nav[label="Nav to \nGoal"];
+        Wait[label="Wait"];
+        Backup[label="Backup"];
+        EmergencyStop[label="Emergency \nStop"];
+        #TurnToTrash[label="Turn \nto Trash"];
+        UpdateTrashPosition[label="Update \nTrash Position"];
+        ApproachTrash[label="Approach \nTrash"];
+        MarkFailed[label="Mark non-collected Trash"];
+    }
+    ProposePath->START_NAV;
+    START_NAV->SetWayPoint;
+    SetWayPoint->Nav;
+    Nav->Wait [label="noPath"];
+    Wait->Nav [label="pathAvailable"];
+    Wait->Backup [label="waitTimeOut"];
+    Backup->Nav [label="retryNav"];
+    Backup->RequestIntervention [label="failedToNav"];
+    Nav->EmergencyStop[label="emergencyTriggered"];
+    EmergencyStop->Wait;
+    Nav->ApproachTrash [label="trashDetected"];
+    ApproachTrash->UpdateTrashPosition;
+    UpdateTrashPosition->ApproachTrash;
+    # Nav->ApproachTrash[label="trashLocked"];
+    ApproachTrash->Wait[label="noPath"];
+    ApproachTrash->MarkFailed[label="failedToLockTrash"];
+    subgraph cluster_arm{
+        label="Arm Operation";
+        style=rounded;
+        node [shape=rectangle, style=rounded];
+        color=black;
+
+        SetArmTarget[label="Set Arm \nTarget"];
+        CollectTrash[label="Collect \nTrash"];
+        ReactivateArm[label="Reactivate \nArm"];
+    }
+    ApproachTrash->SetArmTarget[label="arrivedOnTarget"];
+    SetArmTarget->CollectTrash;
+    CollectTrash->ReactivateArm[label="errorArm"];
+    ReactivateArm->CollectTrash[label="retryCollect"];
+    ReactivateArm->RequestIntervention[label="armFailed"];
+    CollectTrash->START_NAV;
+}
