@@ -16,10 +16,13 @@ digraph ops_ecosense {
 
         ActivateMapping[label="Activate \nSLAM"];
         DoMapping[label="Mapping"];
+        HaltMapping[label="Emergency \nStop"];
         DoneMapping[label="Finish \nMapping"];
     }
     StandBy->ActivateMapping [label="startMapping"];
     ActivateMapping->DoMapping;
+    DoMapping->HaltMapping [label="emergencyTriggered"];
+    HaltMapping->DoMapping [label="emergencyCleared"];
     DoMapping->DoneMapping [label="mappingComplete"];
     DoneMapping->StandBy;
 
@@ -30,9 +33,12 @@ digraph ops_ecosense {
         color=black;
 
         Teleop[label="Teleop"];
+        HaltTeleop[label="Emergency \nStop"];
         DoneTeleop[label="Finish Teleop"];
     }
     StandBy->Teleop [label="startTeleop"];
+    Teleop->HaltTeleop [label="emergencyTriggered"];
+    HaltTeleop->Teleop [label="emergencyCleared"];
     Teleop->DoneTeleop [label="teleopComplete"];
     DoneTeleop->StandBy;
 
